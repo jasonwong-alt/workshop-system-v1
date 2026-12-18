@@ -31,7 +31,7 @@ The UI is served by nginx, which forwards `/api/payment/*` and `/api/ledger/*` t
 ## Prerequisites
 
 - **Docker Desktop** (or Docker Engine) with Compose v2. Give Docker **at least 4–6 GB of RAM** (Docker Desktop → Settings → Resources): the three Kafka brokers need it.
-- **Node 24** (see `.nvmrc`), only if you want to run the unit tests or a service outside Docker.
+- **Node 22** (see `.nvmrc`), only if you want to run the unit tests or a service outside Docker.
 
 ## Run everything
 
@@ -70,7 +70,7 @@ docker compose down -v                  # stop and wipe everything (fresh seed d
 
 ## Run a service on your machine (for development)
 
-Requires Node 24 (`.nvmrc`). Start the infrastructure in Docker, then run the service with auto-reload:
+Requires Node 22 (`.nvmrc`). Start the infrastructure in Docker, then run the service with auto-reload:
 
 ```bash
 docker compose up -d --wait postgres kafka-init     # Kafka + Postgres only
@@ -94,7 +94,48 @@ cd ../playLah-ledger-service        && npm install && npm test
 
 The UI has no tests.
 
+## access postgreSQL container
+
+Make sure you have either a cli `psql` or a UI tool
+```bash
+psql postgres://playlah:playlah@localhost:5432/playlah
+```
+
+Running some schema checks could be
+```sql
+#> select 
+  table_name, column_name, data_type, 
+  is_nullable, column_default 
+from information_schema.columns 
+where 
+  table_name in ('accounts', 'transactions') 
+order by table_name;
+
+
+  table_name  |   column_name   |        data_type         | is_nullable |              column_default              
+--------------+-----------------+--------------------------+-------------+------------------------------------------
+ accounts     | id              | text                     | NO          | 
+ accounts     | name            | text                     | NO          | 
+ accounts     | type            | text                     | NO          | 
+ accounts     | balance_cents   | bigint                   | NO          | 0
+ accounts     | currency        | character                | NO          | 'USD'::bpchar
+ transactions | id              | bigint                   | NO          | nextval('transactions_id_seq'::regclass)
+ transactions | payment_id      | uuid                     | NO          | 
+ transactions | from_account_id | text                     | NO          | 
+ transactions | to_account_id   | text                     | NO          | 
+ transactions | amount_cents    | bigint                   | NO          | 
+ transactions | currency        | character                | NO          | 
+ transactions | status          | text                     | NO          | 
+ transactions | reason          | text                     | YES         | 
+ transactions | requested_at    | timestamp with time zone | NO          | 
+ transactions | created_at      | timestamp with time zone | NO          | now()
+
+```
+
+
 ## Repository layout
+
+PS. subject to change overtime
 
 ```
 docker-compose.yml           Kafka ×3, kafka-init, kafka-ui, postgres, the 3 services
