@@ -28,21 +28,45 @@ The UI is served by nginx, which forwards `/api/payment/*` and `/api/ledger/*` t
 | PostgreSQL | `playlah` / `playlah`, database `playlah` | 5432 |
 | Kafka brokers (host access) | `localhost:19092`, `:29092`, `:39092` | |
 
+## Prerequisites
+
+- **Docker Desktop** (or Docker Engine) with Compose v2. Give Docker **at least 4–6 GB of RAM** (Docker Desktop → Settings → Resources): the three Kafka brokers need it.
+- **Node 24** (see `.nvmrc`), only if you want to run the unit tests or a service outside Docker.
+
 ## Run everything
 
-Requires Docker with Compose v2.
+You don't need to build images separately: `--build` builds the three service images, then everything starts.
 
 ```bash
+git clone https://github.com/jasonwong-alt/workshop-system-v1.git
+cd workshop-system-v1
+
 docker compose up --build -d --wait
-open http://localhost:8080       # the app
-open http://localhost:8081       # Kafka UI
 ```
 
+- `--build` builds the payment-service, ledger-service and UI images.
+- `-d` runs everything in the background.
+- `--wait` returns once every container is healthy. The first run takes a few minutes while images download.
+
+Then open:
+
+- App: http://localhost:8080
+- Kafka UI: http://localhost:8081
+
+Useful commands:
+
 ```bash
+docker compose ps                       # status of every container
 docker compose logs -f ledger-service   # watch payments being processed
 docker compose down                     # stop (keeps the database)
 docker compose down -v                  # stop and wipe everything (fresh seed data)
 ```
+
+### Troubleshooting
+
+- **Port already in use.** The stack uses ports 8080, 8081, 3001, 3002, 5432, 19092, 29092 and 39092. Stop whatever is using the port, or change the left-hand number in `docker-compose.yml` (e.g. `"5433:5432"`).
+- **Containers never become healthy.** Usually Docker doesn't have enough memory. Check `docker compose logs kafka-1`.
+- **Apple Silicon (ARM) Macs.** All images support ARM, and the Kafka client library downloads a matching native build. This has only been tested on x86 Linux so far.
 
 ## Run a service on your machine (for development)
 
@@ -64,8 +88,8 @@ Defaults in `src/config.js` already point at `localhost`, so a `.env` file is op
 The backend services have unit tests that use Node's built-in test runner. They don't need Kafka or Postgres, because Kafka and the database are replaced with fakes.
 
 ```bash
-cd services/playLah-payment-service && npm test
-cd services/playLah-ledger-service  && npm test
+cd services/playLah-payment-service && npm install && npm test
+cd ../playLah-ledger-service        && npm install && npm test
 ```
 
 The UI has no tests.
