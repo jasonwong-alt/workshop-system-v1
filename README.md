@@ -132,6 +132,18 @@ order by table_name;
 
 ```
 
+### Reset the ledger data
+
+`infra/reset.sql` deletes all transactions and puts the balances back to the starting values (customer $1,000.00, merchants $0.00). Everything keeps running; no restart needed. Run it from the repo root:
+
+```bash
+docker compose exec -T postgres psql -U playlah -d playlah < infra/reset.sql
+# or, with psql on your machine:
+psql postgres://playlah:playlah@localhost:5432/playlah -f infra/reset.sql
+```
+
+Pause payments first: payments still waiting in Kafka are applied after the reset.
+
 
 ## Repository layout
 
@@ -140,6 +152,7 @@ PS. subject to change overtime
 ```
 docker-compose.yml           Kafka ×3, kafka-init, kafka-ui, postgres, the 3 services
 infra/postgres/init.sql      schema + 5 demo accounts (runs on first start)
+infra/reset.sql              delete all transactions, restore starting balances
 services/
   playLah-payment-service/
     src/server.js            entry point: wiring + graceful shutdown
