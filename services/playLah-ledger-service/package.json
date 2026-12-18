@@ -1,0 +1,24 @@
+{
+  "name": "@playlah/ledger-service",
+  "version": "1.0.0",
+  "description": "Consumes payment events from Kafka, applies them to Postgres, serves balances and history",
+  "private": true,
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@confluentinc/kafka-javascript": "^1.11.1",
+    "fastify": "^5.12.10",
+    "pg": "^8.23.1"
+  },
+  "allowScripts": {
+    "@confluentinc/kafka-javascript@1.11.1": true
+  }
+}

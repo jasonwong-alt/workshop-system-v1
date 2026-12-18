@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PlayLah · Pay</title>
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+        integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX"
+        crossorigin="anonymous">
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-expand navbar-dark bg-primary mb-4">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="index.html">PlayLah</a>
+      <div class="navbar-nav">
+        <a class="nav-link active" aria-current="page" href="index.html">Pay</a>
+        <a class="nav-link" href="account.html">My account</a>
+      </div>
+      <span class="navbar-text ms-auto small" id="customer-label"></span>
+    </div>
+  </nav>
+
+  <main class="container" style="max-width: 560px;">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-1">Make a payment</h1>
+        <p class="text-body-secondary mb-4">
+          Available balance: <strong id="balance">…</strong>
+        </p>
+
+        <form id="pay-form" novalidate>
+          <div class="mb-3">
+            <label for="merchant" class="form-label">Merchant</label>
+            <select id="merchant" class="form-select" required disabled>
+              <option value="">Loading merchants…</option>
+            </select>
+          </div>
+
+          <div class="mb-4">
+            <label for="amount" class="form-label">Amount</label>
+            <div class="input-group">
+              <span class="input-group-text">$</span>
+              <input id="amount" type="number" class="form-control" min="0.01" max="10000"
+                     step="0.01" placeholder="0.00" required>
+            </div>
+            <div class="form-text">Between $0.01 and $10,000.00</div>
+          </div>
+
+          <button id="pay-button" type="submit" class="btn btn-primary w-100" disabled>
+            Pay
+          </button>
+        </form>
+
+        <div id="result" class="mt-4" aria-live="polite"></div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="js/pay.js"></script>
+</body>
+</html>

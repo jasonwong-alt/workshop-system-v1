@@ -1,0 +1,170 @@
+# PlayLah workshop system
+
+A small payment system built from three Node.js services, Kafka and PostgreSQL.
+It's for a workshop, not for production.
+
+```
+                    POST /payments
+ playLah-ui ───────────────────────────► playLah-payment-service
+     │         GET /merchants                  │
+     │                                         │ produce PaymentRequested
+     │                                         ▼
+     │                                Kafka topic: payments
+     │                                         │  (3-node KRaft cluster)
+     │                                         │ consume
+     │   GET /accounts/:id/balance             ▼
+     └──────────────────────────────► playLah-ledger-service ───► PostgreSQL
+         GET /accounts/:id/transactions      (writes + read API)
+```
+
+The UI is served by nginx, which forwards `/api/payment/*` and `/api/ledger/*` to the two services.
+
+| Service | What it does | Port |
+|---|---|---|
+| `playLah-ui` | Pay a merchant; view balance and history | 8080 |
+| `playLah-payment-service` | Lists merchants; validates a payment, publishes it to Kafka, returns `202 PENDING` | 3001 |
+| `playLah-ledger-service` | Consumes payments, applies them to Postgres, serves balances and history | 3002 |
+| Kafka UI | Browse topics and messages | 8081 |
+| PostgreSQL | `playlah` / `playlah`, database `playlah` | 5432 |
+| Kafka brokers (host access) | `localhost:19092`, `:29092`, `:39092` | |
+
+## Run everything
+
+Requires Docker with Compose v2.
+
+```bash
+docker compose up --build -d --wait
+open http://localhost:8080       # the app
+open http://localhost:8081       # Kafka UI
+```
+
+```bash
+docker compose logs -f ledger-service   # watch payments being processed
+docker compose down                     # stop (keeps the database)
+docker compose down -v                  # stop and wipe everything (fresh seed data)
+```
+
+## Run a service on your machine (for development)
+
+Requires Node 24 (`.nvmrc`). Start the infrastructure in Docker, then run the service with auto-reload:
+
+```bash
+docker compose up -d --wait postgres kafka-init     # Kafka + Postgres only
+docker compose stop ledger-service                  # if it was running in Docker
+
+cd services/playLah-ledger-service
+npm install
+npm run dev          # node --watch, reads .env if present (see .env.example)
+```
+
+Defaults in `src/config.js` already point at `localhost`, so a `.env` file is optional.
+
+## Tests
+
+The backend services have unit tests that use Node's built-in test runner. They don't need Kafka or Postgres, because Kafka and the database are replaced with fakes.
+
+```bash
+cd services/playLah-payment-service && npm test
+cd services/playLah-ledger-service  && npm test
+```
+
+The UI has no tests.
+
+## Repository layout
+
+```
+docker-compose.yml           Kafka ×3, kafka-init, kafka-ui, postgres, the 3 services
+infra/postgres/init.sql      schema + 5 demo accounts (runs on first start)
+services/
+  playLah-payment-service/
+    src/server.js            entry point: wiring + graceful shutdown
+    src/app.js               buildApp({ producer }) – dependencies injected
+    src/payment.js           pure business logic
+    src/kafka.js             Kafka producer wrapper
+    src/merchants.js         the 4 merchants customers can pay
+    src/routes/              GET /merchants, POST /payments, GET /health
+    test/
+  playLah-ledger-service/
+    src/server.js            entry point: HTTP API + Kafka consumer
+    src/app.js               buildApp({ repo }) – dependencies injected
+    src/ledger.js            pure rules: parse event, decide COMPLETED/REJECTED
+    src/repository.js        all SQL
+    src/consumer.js          Kafka message → ledger → repository
+    src/routes/              /accounts/:id/…, /health
+    test/
+  playLah-ui/
+    nginx.conf               static files + /api proxy (no CORS)
+    public/                  index.html (pay), account.html (balance + history), js/
+```
+
+Each service has its own `package.json`, lockfile and `Dockerfile`, and builds on its own.
+
+## Demo data
+
+| Account | Name | Type | Starting balance |
+|---|---|---|---|
+| `CUST-001` | Alex Morgan | CUSTOMER | $1,000.00 |
+| `MER-001` | Corner Coffee | MERCHANT | $0.00 |
+| `MER-002` | Daily Deli | MERCHANT | $0.00 |
+| `MER-003` | Bookworm Books | MERCHANT | $0.00 |
+| `MER-004` | Gadget Hub | MERCHANT | $0.00 |
+
+There's no login: the UI always acts as `CUST-001`.
+
+## APIs
+
+### Payment service
+
+`GET /merchants` → `{ merchants: [{ id, name }] }`
+
+`POST /payments`
+```json
+{ "fromAccountId": "CUST-001", "toAccountId": "MER-001", "amountCents": 1250 }
+```
+→ `202 { "paymentId": "…", "status": "PENDING" }`.
+It returns `400` for invalid input or an unknown merchant, and `503` if Kafka can't take the message.
+
+### Ledger service
+
+| Request | Response |
+|---|---|
+| `GET /accounts/:id/balance` | `{ accountId, name, balanceCents, currency }` |
+| `GET /accounts/:id/transactions?limit=50` | `{ accountId, transactions: [{ paymentId, direction, counterpartyId, counterpartyName, amountCents, currency, status, reason, requestedAt, processedAt }] }`, newest first |
+
+Both services also expose `GET /health`.
+
+## The event contract
+
+Topic `payments`: 3 partitions, replication factor 3, `min.insync.replicas=2`.
+Message key = `fromAccountId`, so each account's payments are processed in order.
+
+```json
+{
+  "type": "PaymentRequested",
+  "paymentId": "uuid",
+  "fromAccountId": "CUST-001",
+  "toAccountId": "MER-001",
+  "amountCents": 1250,
+  "currency": "USD",
+  "requestedAt": "2026-01-01T08:00:00.000Z"
+}
+```
+
+## Design choices worth discussing in the workshop
+
+- **Money is integer cents.** Never use floats for money.
+- **Asynchronous processing.** The payment service only says `PENDING`. The ledger decides `COMPLETED` or `REJECTED` (reasons: `INSUFFICIENT_FUNDS`, `UNKNOWN_ACCOUNT`, `NOT_A_MERCHANT`). Right after paying, the balance may not have changed yet: this is *eventual consistency*.
+- **Durability.** The producer uses `acks=all` with `min.insync.replicas=2`, so payments keep flowing with one broker down. Try `docker compose stop kafka-2`.
+- **Concurrency.** The ledger locks both account rows (`SELECT … FOR UPDATE`) inside one DB transaction, so two payments can't spend the same money.
+- **Bad messages.** An event that can't be parsed is logged and skipped, because retrying it would never succeed. Database errors are retried.
+
+## Experiments to try
+
+```bash
+# Kill a broker and keep paying
+docker compose stop kafka-2
+
+# Stop the ledger, make payments (they queue in Kafka), start it again
+docker compose stop ledger-service
+docker compose start ledger-service
+```

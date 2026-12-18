@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PlayLah · My account</title>
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+        integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX"
+        crossorigin="anonymous">
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-expand navbar-dark bg-primary mb-4">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="index.html">PlayLah</a>
+      <div class="navbar-nav">
+        <a class="nav-link" href="index.html">Pay</a>
+        <a class="nav-link active" aria-current="page" href="account.html">My account</a>
+      </div>
+      <span class="navbar-text ms-auto small" id="customer-label"></span>
+    </div>
+  </nav>
+
+  <main class="container" style="max-width: 900px;">
+    <div id="error" aria-live="polite"></div>
+
+    <div class="card shadow-sm mb-4">
+      <div class="card-body p-4 d-flex align-items-center">
+        <div>
+          <div class="text-body-secondary small">Current balance</div>
+          <div class="display-6 fw-semibold" id="balance">…</div>
+        </div>
+        <button id="refresh" class="btn btn-outline-primary ms-auto">Refresh</button>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header bg-white">
+        <h2 class="h5 mb-0">Transaction history</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Merchant</th>
+              <th scope="col" class="text-end">Amount</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="transactions">
+            <tr><td colspan="4" class="text-center text-body-secondary py-4">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="text-body-secondary small mt-3">
+      Payments are processed asynchronously. A payment you just made may take a moment to appear.
+    </p>
+  </main>
+
+  <script type="module" src="js/account.js"></script>
+</body>
+</html>
